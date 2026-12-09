@@ -127,7 +127,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun handleMigration(password: String) {
-        val prefs = getApplication<Application>().getSharedPreferences("krypta_secure_prefs", android.content.Context.MODE_PRIVATE)
+        val prefs = SecurityUtils.getEncryptedPrefs(getApplication())
         val saltBase64 = prefs.getString("password_salt", null)
         val verifierBase64 = prefs.getString("password_verifier", null)
         

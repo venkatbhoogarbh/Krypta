@@ -56,7 +56,9 @@ class LoginFragment : Fragment() {
                                 loginBtn.isEnabled = false
                             }
                             is AuthViewModel.AuthState.Success -> {
-                                findNavController().navigate(R.id.action_login_to_vault)
+                                if (!findNavController().popBackStack()) {
+                                    findNavController().navigate(R.id.action_login_to_vault)
+                                }
                             }
                             is AuthViewModel.AuthState.Error -> {
                                 loading.visibility = View.GONE

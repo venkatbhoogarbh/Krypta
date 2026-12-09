@@ -58,9 +58,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        SessionManager.isPickerActive = false
+    }
+
     override fun onStop() {
         super.onStop()
-        // Lock when app goes to background
-        SessionManager.lock()
+        // Lock when app goes to background, unless system picker contract is active
+        if (!SessionManager.isPickerActive) {
+            SessionManager.lock()
+        }
     }
 }

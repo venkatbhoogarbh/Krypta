@@ -17,6 +17,7 @@ import com.google.android.material.floatingactionbutton.ExtendedFloatingActionBu
 import com.venkatbhoogarbh.krypta.R
 import com.venkatbhoogarbh.krypta.ui.adapter.DocumentAdapter
 import com.venkatbhoogarbh.krypta.ui.viewmodel.DocumentViewModel
+import com.venkatbhoogarbh.krypta.util.SessionManager
 import com.venkatbhoogarbh.krypta.util.showDocumentDeleteConfirmation
 
 class DocumentVaultFragment : Fragment() {
@@ -25,6 +26,7 @@ class DocumentVaultFragment : Fragment() {
     private lateinit var adapter: DocumentAdapter
 
     private val getFileLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        SessionManager.isPickerActive = false
         uri?.let {
             viewModel.importDocument(it)
         }
@@ -46,6 +48,7 @@ class DocumentVaultFragment : Fragment() {
 
         val importFab = view.findViewById<ExtendedFloatingActionButton>(R.id.import_document_fab)
         importFab.setOnClickListener {
+            SessionManager.isPickerActive = true
             getFileLauncher.launch("*/*")
         }
 

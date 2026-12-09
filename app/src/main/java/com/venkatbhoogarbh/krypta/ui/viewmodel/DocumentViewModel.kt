@@ -6,6 +6,7 @@ import androidx.lifecycle.*
 import com.venkatbhoogarbh.krypta.data.local.AppDatabase
 import com.venkatbhoogarbh.krypta.data.model.DocumentEntry
 import com.venkatbhoogarbh.krypta.data.repository.DocumentRepository
+import com.venkatbhoogarbh.krypta.util.SessionManager
 import com.venkatbhoogarbh.krypta.util.StorageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,10 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun importDocument(uri: Uri) {
+        if (SessionManager.ddk == null) {
+            _importStatus.value = ImportStatus.Error("Vault is locked. Please unlock Krypta and try again.")
+            return
+        }
         viewModelScope.launch {
             _importStatus.value = ImportStatus.Loading
             
@@ -64,7 +69,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                         ?: return@withContext Result.failure<Unit>(Exception("Failed to read metadata"))
                     
                     val internalId = storageManager.saveFile(uri, metadata)
-                        ?: return@withContext Result.failure<Unit>(Exception("Failed to save file"))
+                        ?: return@withContext Result.failure<Unit>(Exception("Failed to save file. Vault key unavailable or file unreadable."))
                     
                     val entry = DocumentEntry(
                         displayName = metadata.originalName,

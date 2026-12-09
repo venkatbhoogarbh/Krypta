@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object SessionManager {
+    var isPickerActive: Boolean = false
+
     private val _isAuthenticated = MutableStateFlow(false)
     val isAuthenticated = _isAuthenticated.asStateFlow()
 
@@ -38,6 +40,7 @@ object SessionManager {
         _ddk = null
         _sdk = null
         _isAuthenticated.value = false
+        isPickerActive = false
     }
 
     fun reportFailedAttempt() {
