@@ -47,38 +47,66 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val salt = SecurityUtils.generateSalt()
             val pdk = SecurityUtils.derivePdk(password, salt)
             
-            var stagingSaved = false
+            var mdk: ByteArray? = null
+            var ddk: ByteArray? = null
+            var sdk: ByteArray? = null
+            var promoted: Map<String, ByteArray>? = null
+            
             try {
-                val mdk = KeyManager.generateRandomKey()
-                val ddk = KeyManager.generateRandomKey()
-                val sdk = KeyManager.generateRandomKey()
+                mdk = KeyManager.generateRandomKey()
+                ddk = KeyManager.generateRandomKey()
+                sdk = KeyManager.generateRandomKey()
                 
                 SecurityUtils.saveStagedKeyBundle(getApplication(), mdk, ddk, sdk, pdk, salt)
-                stagingSaved = true
 
-                val promoted = SecurityUtils.promoteStagedKeyBundle(getApplication(), pdk)
+                promoted = SecurityUtils.promoteStagedKeyBundle(getApplication(), pdk)
                 if (promoted == null) {
                     throw SecurityException("Failed to promote staged keys during setup.")
                 }
-                
-                // Also save the salt for Argon2
+
+                val promotedMdk = promoted["mdk"] ?: throw SecurityException("Missing MDK in promoted bundle")
+                val promotedDdk = promoted["ddk"] ?: throw SecurityException("Missing DDK in promoted bundle")
+                val promotedSdk = promoted["sdk"] ?: throw SecurityException("Missing SDK in promoted bundle")
+
+                // Synchronous persistence with commit() and read-back verification for setup metadata
                 val prefs = SecurityUtils.getEncryptedPrefs(getApplication())
-                prefs.edit().apply {
-                    putString("password_salt", android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP))
+                val saltEncoded = android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP)
+                
+                val commitSuccess = prefs.edit().apply {
+                    putString("password_salt", saltEncoded)
                     putInt("algorithm_version", 2)
                     putBoolean("master_password_set", true)
-                    apply()
+                }.commit()
+
+                if (!commitSuccess) {
+                    throw RuntimeException("Failed to commit master password setup metadata")
                 }
 
-                SessionManager.authenticate(mdk, ddk, sdk)
+                // Read-back verification of metadata
+                val verifiedSet = prefs.getBoolean("master_password_set", false)
+                val verifiedSalt = prefs.getString("password_salt", null)
+                val verifiedVersion = prefs.getInt("algorithm_version", 0)
+
+                if (!verifiedSet || verifiedSalt != saltEncoded || verifiedVersion != 2) {
+                    throw SecurityException("Setup metadata read-back verification failed")
+                }
+
+                // Entire setup process reached successfully persisted state -> clear staged keys now
+                SecurityUtils.clearStagedKeyBundle(getApplication())
+
+                SessionManager.authenticate(promotedMdk, promotedDdk, promotedSdk)
                 _authState.value = AuthState.Success
             } catch (e: Exception) {
-                if (stagingSaved) {
-                    SecurityUtils.clearStagedKeyBundle(getApplication())
-                }
+                // Staging is NOT cleared on setup failure, preserving recovery state
                 _authState.value = AuthState.Error("Setup failed: ${e.message ?: "Unknown error"}")
             } finally {
                 pdk.fill(0)
+                if (_authState.value !is AuthState.Success) {
+                    mdk?.fill(0)
+                    ddk?.fill(0)
+                    sdk?.fill(0)
+                    promoted?.values?.forEach { it.fill(0) }
+                }
             }
         }
     }
