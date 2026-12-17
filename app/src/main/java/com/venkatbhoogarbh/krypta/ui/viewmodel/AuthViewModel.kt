@@ -47,12 +47,15 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val salt = SecurityUtils.generateSalt()
             val pdk = SecurityUtils.derivePdk(password, salt)
             
+            var stagingSaved = false
             try {
                 val mdk = KeyManager.generateRandomKey()
                 val ddk = KeyManager.generateRandomKey()
                 val sdk = KeyManager.generateRandomKey()
                 
                 SecurityUtils.saveStagedKeyBundle(getApplication(), mdk, ddk, sdk, pdk, salt)
+                stagingSaved = true
+
                 val promoted = SecurityUtils.promoteStagedKeyBundle(getApplication(), pdk)
                 if (promoted == null) {
                     throw SecurityException("Failed to promote staged keys during setup.")
@@ -69,6 +72,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
                 SessionManager.authenticate(mdk, ddk, sdk)
                 _authState.value = AuthState.Success
+            } catch (e: Exception) {
+                if (stagingSaved) {
+                    SecurityUtils.clearStagedKeyBundle(getApplication())
+                }
+                _authState.value = AuthState.Error("Setup failed: ${e.message ?: "Unknown error"}")
             } finally {
                 pdk.fill(0)
             }
