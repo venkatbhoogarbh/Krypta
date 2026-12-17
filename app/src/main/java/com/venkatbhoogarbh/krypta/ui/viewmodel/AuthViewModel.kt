@@ -52,7 +52,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 val ddk = KeyManager.generateRandomKey()
                 val sdk = KeyManager.generateRandomKey()
                 
-                SecurityUtils.saveKeyBundle(getApplication(), mdk, ddk, sdk, pdk)
+                SecurityUtils.saveStagedKeyBundle(getApplication(), mdk, ddk, sdk, pdk, salt)
+                val promoted = SecurityUtils.promoteStagedKeyBundle(getApplication(), pdk)
+                if (promoted == null) {
+                    throw SecurityException("Failed to promote staged keys during setup.")
+                }
                 
                 // Also save the salt for Argon2
                 val prefs = SecurityUtils.getEncryptedPrefs(getApplication())
